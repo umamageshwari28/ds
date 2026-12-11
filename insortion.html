@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insertion sort, step by step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #edf1f5;
+    --panel: #ffffff;
+    --ink: #16233a;
+    --muted: #55657c;
+    --line: #cfd8e3;
+    --bar: #9db0c8;
+    --bar-ink: #16233a;
+    --sorted: #1f8a70;
+    --sorted-ink: #17745d;
+    --key: #f0a202;
+    --yes: #d6455d;
+    --accent: #2d6cdf;
+    --accent-ink: #ffffff;
+    --code-bg: #f5f7fa;
+    --active: rgba(45, 108, 223, 0.14);
+    --dur: 400ms;
+    --font: "Bricolage Grotesque", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101823;
+      --panel: #182333;
+      --ink: #e6edf6;
+      --muted: #93a3ba;
+      --line: #2a3a50;
+      --bar: #4a5f7c;
+      --bar-ink: #e6edf6;
+      --sorted: #2fa987;
+      --sorted-ink: #4fd0aa;
+      --key: #f5b72e;
+      --yes: #f06a7e;
+      --accent: #6fa2ff;
+      --accent-ink: #0c1626;
+      --code-bg: #121c2a;
+      --active: rgba(111, 162, 255, 0.2);
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 56px; }
+
+  header { margin-bottom: 24px; }
+  h1 {
+    margin: 0 0 8px;
+    font-size: clamp(2.3rem, 6vw, 4rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+  }
+  .lede { margin: 0; max-width: 62ch; color: var(--muted); font-size: 1.05rem; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 920px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  .card + .card { margin-top: 20px; }
+
+  /* Stats */
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 8px; }
+  .stat { display: flex; align-items: baseline; gap: 8px; }
+  .stat b { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .stat span { color: var(--muted); font-size: 0.9rem; }
+
+  /* Stage */
+  .stage { position: relative; height: clamp(290px, 44vw, 400px); }
+  .field { position: absolute; left: 0; right: 0; top: 58px; bottom: 34px; }
+  .bar {
+    position: absolute;
+    bottom: 0;
+    left: calc(var(--i) * 100% / var(--n));
+    width: calc(100% / var(--n));
+    padding: 0 calc(var(--gap, 4px) / 2);
+    transition: left var(--dur) ease, transform var(--dur) ease;
+  }
+  .bar .b {
+    height: 100%;
+    border-radius: 6px 6px 0 0;
+    background: var(--bar);
+    color: var(--bar-ink);
+    transition: background-color var(--dur) ease;
+  }
+  .bar .b span {
+    display: block;
+    padding-top: 5px;
+    text-align: center;
+    font: 500 0.78rem/1 var(--mono);
+  }
+  .nolabels .bar .b span { display: none; }
+  .bar.sorted .b { background: var(--sorted); color: #fff; }
+  .bar.key { transform: translateY(-24px); z-index: 3; }
+  .bar.key .b { background: var(--key); color: #1d1400; box-shadow: 0 8px 14px rgba(0, 0, 0, 0.22); }
+  .bar.key::after {
+    content: "key";
+    position: absolute;
+    left: 0; right: 0; top: -20px;
+    text-align: center;
+    font: 500 0.8rem/1 var(--mono);
+    color: var(--ink);
+  }
+  .bar.cmp-yes .b { outline: 3px solid var(--yes); outline-offset: 2px; }
+  .bar.cmp-no .b { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .slot {
+    position: absolute;
+    bottom: 0; top: 0;
+    left: calc(var(--i) * 100% / var(--n));
+    width: calc(100% / var(--n));
+    padding: 0 calc(var(--gap, 4px) / 2);
+    transition: left var(--dur) ease, opacity var(--dur) ease;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .slot.on { opacity: 1; }
+  .slot div { height: 100%; border: 2px dashed var(--key); border-radius: 6px; }
+
+  .bracket {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    width: calc((var(--end) + 1) * 100% / var(--n));
+    border-top: 3px solid var(--sorted);
+    padding-top: 4px;
+    font-size: 0.85rem;
+    color: var(--sorted-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    transition: width var(--dur) ease;
+  }
+
+  /* Controls */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  button, select, input[type="text"] { font: inherit; }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-weight: 500;
+    min-height: 42px;
+  }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; border-color: var(--line); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; min-width: 92px; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .scrub { margin: 14px 0 4px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  label { font-size: 0.92rem; color: var(--muted); }
+
+  .settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  @media (max-width: 560px) { .settings { grid-template-columns: minmax(0, 1fr); } }
+  .field-row label { display: flex; justify-content: space-between; margin-bottom: 2px; }
+  .field-row label output { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .span2 { grid-column: 1 / -1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .custom { display: flex; gap: 8px; }
+  .custom input {
+    flex: 1; min-width: 0;
+    border: 1px solid var(--line);
+    background: var(--code-bg);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-family: var(--mono);
+    min-height: 42px;
+  }
+  .hint { min-height: 1.4em; margin: 6px 0 0; font-size: 0.88rem; color: var(--muted); }
+  .hint.err { color: var(--yes); }
+
+  /* Right column */
+  .now h2, .codecard h2, .facts h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 700; }
+  .msg { margin: 0; font-size: 1.12rem; line-height: 1.45; min-height: 3.3em; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 0.88rem; color: var(--muted); }
+  .legend li { display: flex; align-items: center; gap: 7px; }
+  .sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .sw.unsorted { background: var(--bar); }
+  .sw.sorted { background: var(--sorted); }
+  .sw.key { background: var(--key); }
+  .sw.yes { border: 3px solid var(--yes); }
+  .sw.no { border: 3px solid var(--accent); }
+
+  ol.code {
+    margin: 0; padding: 8px 0;
+    list-style: none;
+    background: var(--code-bg);
+    border-radius: 10px;
+    font: 400 0.86rem/1.7 var(--mono);
+    overflow-x: auto;
+    counter-reset: ln;
+  }
+  ol.code li { counter-increment: ln; padding: 0 14px 0 0; white-space: pre; display: flex; border-left: 3px solid transparent; }
+  ol.code li::before { content: counter(ln); width: 2.4em; text-align: right; margin-right: 1.2em; color: var(--muted); flex: none; }
+  ol.code li.on { background: var(--active); border-left-color: var(--accent); }
+
+  .facts dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 20px; margin: 0; }
+  .facts dt { color: var(--muted); font-size: 0.88rem; }
+  .facts dd { margin: 0; font-size: 1.2rem; font-weight: 700; font-family: var(--mono); }
+  .facts p { margin: 14px 0 0; color: var(--muted); max-width: 80ch; }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bar, .bar .b, .slot, .bracket { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Insertion sort</h1>
+    <p class="lede">Take one bar at a time, lift it, slide the taller bars on its left one step right, then drop it into the gap. Press Play, or step through it yourself.</p>
+  </header>
+
+  <div class="grid">
+    <!-- Left: visualizer -->
+    <div>
+      <section class="card" aria-label="Sorting visualizer">
+        <div class="stats" aria-live="off">
+          <div class="stat"><b id="statStep">0</b><span id="statOf">of 0 steps</span></div>
+          <div class="stat"><b id="statComps">0</b><span>comparisons</span></div>
+          <div class="stat"><b id="statShifts">0</b><span>shifts</span></div>
+        </div>
+
+        <div class="stage" id="stage" role="img" aria-label="Bar chart of the numbers being sorted">
+          <div class="field" id="field">
+            <div class="slot" id="slot"><div></div></div>
+            <div class="bracket" id="bracket">sorted</div>
+          </div>
+        </div>
+
+        <div class="scrub">
+          <label for="scrubber" class="sr">Position in the sort</label>
+          <input type="range" id="scrubber" min="0" max="0" value="0">
+        </div>
+
+        <div class="controls">
+          <button id="btnPlay" class="primary" type="button">Play</button>
+          <button id="btnBack" type="button">Step back</button>
+          <button id="btnNext" type="button">Step forward</button>
+          <button id="btnRestart" type="button">Restart</button>
+        </div>
+
+        <div class="settings">
+          <div class="field-row">
+            <label for="size">Number of bars <output id="sizeOut">12</output></label>
+            <input type="range" id="size" min="4" max="30" value="12">
+          </div>
+          <div class="field-row">
+            <label for="speed">Speed <output id="speedOut">Medium</output></label>
+            <input type="range" id="speed" min="1" max="10" value="5">
+          </div>
+          <div class="span2">
+            <label id="dataLabel">Starting order</label>
+            <div class="chips" role="group" aria-labelledby="dataLabel">
+              <button type="button" data-mode="random" aria-pressed="true">Random</button>
+              <button type="button" data-mode="nearly" aria-pressed="false">Nearly sorted</button>
+              <button type="button" data-mode="reversed" aria-pressed="false">Reversed</button>
+              <button type="button" data-mode="sorted" aria-pressed="false">Already sorted</button>
+              <button type="button" id="btnShuffle">New random set</button>
+            </div>
+          </div>
+          <div class="span2">
+            <label for="custom">Or type your own numbers (2 to 30 values, each 1 to 99)</label>
+            <div class="custom">
+              <input type="text" id="custom" placeholder="e.g. 34, 8, 51, 3, 27" autocomplete="off" inputmode="numeric">
+              <button type="button" id="btnCustom">Use these</button>
+            </div>
+            <p class="hint" id="hint" role="status"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right: explanation + code -->
+    <div>
+      <section class="card now" aria-label="What is happening">
+        <h2>What is happening</h2>
+        <p class="msg" id="msg" aria-live="polite"></p>
+        <ul class="legend">
+          <li><span class="sw unsorted"></span>not yet sorted</li>
+          <li><span class="sw sorted"></span>sorted</li>
+          <li><span class="sw key"></span>key being placed</li>
+          <li><span class="sw yes"></span>bigger than key</li>
+          <li><span class="sw no"></span>not bigger, stop</li>
+        </ul>
+      </section>
+
+      <section class="card codecard" aria-label="Algorithm code">
+        <h2>The code</h2>
+        <ol class="code" id="code"></ol>
+      </section>
+    </div>
+  </div>
+
+  <section class="card facts" style="margin-top:20px" aria-label="Complexity">
+    <h2>How fast is it?</h2>
+    <dl>
+      <div><dt>Best case (already sorted)</dt><dd>O(n)</dd></div>
+      <div><dt>Average case</dt><dd>O(n²)</dd></div>
+      <div><dt>Worst case (reversed)</dt><dd>O(n²)</dd></div>
+      <div><dt>Extra memory</dt><dd>O(1)</dd></div>
+      <div><dt>Keeps equal values in order</dt><dd>Yes</dd></div>
+    </dl>
+    <p>Try "Already sorted" and then "Reversed" with the same number of bars and compare the counters. A sorted list needs one comparison per bar and no shifts. A reversed list makes every bar travel all the way to the left.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var CODE = [
+    "function insertionSort(a) {",
+    "  for (let i = 1; i < a.length; i++) {",
+    "    const key = a[i];",
+    "    let j = i - 1;",
+    "    while (j >= 0 && a[j] > key) {",
+    "      a[j + 1] = a[j];",
+    "      j--;",
+    "    }",
+    "    a[j + 1] = key;",
+    "  }",
+    "}"
+  ];
+
+  var S = {
+    vals: [],
+    frames: [],
+    f: 0,
+    playing: false,
+    timer: null,
+    mode: "random",
+    bars: []
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $("stage"), field = $("field"), slot = $("slot"), bracket = $("bracket");
+  var btnPlay = $("btnPlay"), btnBack = $("btnBack"), btnNext = $("btnNext"), btnRestart = $("btnRestart");
+  var scrubber = $("scrubber"), sizeEl = $("size"), speedEl = $("speed");
+  var msgEl = $("msg"), hintEl = $("hint");
+  var codeEl = $("code");
+  var codeLines = [];
+
+  /* ---------- Code panel ---------- */
+  CODE.forEach(function (text) {
+    var li = document.createElement("li");
+    li.textContent = text;
+    codeEl.appendChild(li);
+    codeLines.push(li);
+  });
+
+  /* ---------- Data ---------- */
+  function rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+  function makeData(n, mode) {
+    var a = [], i;
+    for (i = 0; i < n; i++) a.push(rand(6, 99));
+    if (mode === "sorted" || mode === "nearly") a.sort(function (x, y) { return x - y; });
+    if (mode === "reversed") a.sort(function (x, y) { return y - x; });
+    if (mode === "nearly") {
+      var swaps = Math.max(1, Math.round(n / 8));
+      for (i = 0; i < swaps; i++) {
+        var k = rand(0, n - 2), t = a[k];
+        a[k] = a[k + 1]; a[k + 1] = t;
+      }
+    }
+    return a;
+  }
+
+  /* ---------- Build every step of the algorithm up front ---------- */
+  function buildFrames(vals) {
+    var n = vals.length;
+    var order = vals.map(function (_, i) { return i; });
+    var frames = [];
+    var comps = 0, shifts = 0;
+    var v = function (id) { return vals[id]; };
+
+    function push(o) {
+      var base = { order: order.slice(), keyPos: -1, keyId: -1, cmp: -1, cmpYes: false, end: 0, comps: comps, shifts: shifts, line: [], msg: "" };
+      for (var k in o) base[k] = o[k];
+      frames.push(base);
+    }
+
+    push({ line: [2], end: 0, msg: "Start with the first bar. A single bar is already sorted, so the sorted part begins with just that one." });
+
+    for (var i = 1; i < n; i++) {
+      var keyId = order[i], key = v(keyId), movedThisRound = 0;
+      push({ line: [3, 4], keyPos: i, keyId: keyId, end: i,
+        msg: "Lift " + key + " out of the unsorted part. Now find where it belongs among the sorted bars on its left." });
+
+      var j = i - 1;
+      while (true) {
+        if (j < 0) {
+          push({ line: [5], keyPos: 0, keyId: keyId, end: i,
+            msg: "No bars are left to compare. The open slot at the far left is where " + key + " goes." });
+          break;
+        }
+        comps++;
+        var leftId = order[j], left = v(leftId), yes = left > key;
+        var text;
+        if (yes) text = "Compare " + left + " with the key " + key + ". " + left + " is bigger, so it has to move right.";
+        else if (left === key) text = "Compare " + left + " with the key " + key + ". They are equal, so the key stays to the right of it. That keeps equal values in their original order.";
+        else text = "Compare " + left + " with the key " + key + ". " + left + " is not bigger, so the key belongs right after it.";
+        push({ line: [5], keyPos: j + 1, keyId: keyId, cmp: j, cmpYes: yes, end: i, msg: text });
+        if (!yes) break;
+        order[j + 1] = leftId;
+        order[j] = keyId;
+        shifts++;
+        movedThisRound++;
+        push({ line: [6, 7], keyPos: j, keyId: keyId, end: i,
+          msg: "Shift " + left + " one slot to the right. The open slot moves one place left." });
+        j--;
+      }
+
+      push({ line: [9], end: i,
+        msg: movedThisRound === 0
+          ? key + " is already in the right place, so nothing moves. The first " + (i + 1) + " bars are sorted."
+          : "Drop " + key + " into the open slot. The first " + (i + 1) + " bars are now sorted." });
+    }
+
+    push({ line: [11], end: n - 1, done: true,
+      msg: "Sorted. That took " + comps + " comparisons and " + shifts + " shifts for " + n + " bars." });
+    return frames;
+  }
+
+  /* ---------- Bars ---------- */
+  function buildBars() {
+    var n = S.vals.length;
+    var max = Math.max.apply(null, S.vals);
+    Array.prototype.slice.call(field.querySelectorAll(".bar")).forEach(function (el) { el.remove(); });
+    S.bars = [];
+    field.style.setProperty("--n", n);
+    stage.style.setProperty("--n", n);
+    field.style.setProperty("--gap", n > 20 ? "3px" : "6px");
+    S.vals.forEach(function (val, id) {
+      var bar = document.createElement("div");
+      bar.className = "bar";
+      bar.style.height = Math.max(6, (val / max) * 100) + "%";
+      var b = document.createElement("div");
+      b.className = "b";
+      var s = document.createElement("span");
+      s.textContent = val;
+      b.appendChild(s);
+      bar.appendChild(b);
+      field.appendChild(bar);
+      S.bars.push(bar);
+    });
+    updateLabels();
+  }
+
+  function updateLabels() {
+    var n = S.vals.length;
+    var room = stage.clientWidth / n;
+    stage.classList.toggle("nolabels", room < 26);
+  }
+
+  /* ---------- Render ---------- */
+  function render() {
+    var fr = S.frames[S.f];
+    var n = S.vals.length;
+    var pos = {};
+    fr.order.forEach(function (id, idx) { pos[id] = idx; });
+
+    S.bars.forEach(function (el, id) {
+      var idx = pos[id];
+      el.style.setProperty("--i", idx);
+      var cls = "bar";
+      if (id === fr.keyId) cls += " key";
+      else if (idx <= fr.end) cls += " sorted";
+      if (fr.cmp === idx && id !== fr.keyId) cls += fr.cmpYes ? " cmp-yes" : " cmp-no";
+      el.className = cls;
+    });
+
+    slot.style.setProperty("--i", Math.max(fr.keyPos, 0));
+    slot.classList.toggle("on", fr.keyPos >= 0);
+    bracket.style.setProperty("--end", fr.end);
+    bracket.textContent = fr.end >= 2 || fr.done ? "sorted" : "";
+
+    codeLines.forEach(function (li, i) { li.classList.toggle("on", fr.line.indexOf(i + 1) !== -1); });
+
+    msgEl.textContent = fr.msg;
+    $("statStep").textContent = S.f;
+    $("statOf").textContent = "of " + (S.frames.length - 1) + " steps";
+    $("statComps").textContent = fr.comps;
+    $("statShifts").textContent = fr.shifts;
+
+    scrubber.max = S.frames.length - 1;
+    scrubber.value = S.f;
+    btnBack.disabled = S.f === 0;
+    btnNext.disabled = S.f === S.frames.length - 1;
+    stage.setAttribute("aria-label", "Bar chart. Current values from left to right: " +
+      fr.order.map(function (id) { return S.vals[id]; }).join(", "));
+  }
+
+  /* ---------- Playback ---------- */
+  function delay() { return 1150 - (Number(speedEl.value) - 1) * 115; }
+
+  function applySpeed() {
+    var d = delay();
+    document.documentElement.style.setProperty("--dur", Math.min(450, Math.round(d * 0.7)) + "ms");
+    var v = Number(speedEl.value);
+    $("speedOut").textContent = v <= 3 ? "Slow" : v <= 7 ? "Medium" : "Fast";
+  }
+
+  function setPlayingUI() {
+    btnPlay.textContent = S.playing ? "Pause" : (S.f >= S.frames.length - 1 ? "Replay" : "Play");
+    msgEl.setAttribute("aria-live", S.playing ? "off" : "polite");
+  }
+
+  function tick() {
+    clearTimeout(S.timer);
+    S.timer = setTimeout(function () {
+      if (S.f < S.frames.length - 1) {
+        S.f++;
+        render();
+        if (S.f < S.frames.length - 1) tick(); else pause();
+      } else pause();
+    }, delay());
+  }
+
+  function play() {
+    if (S.f >= S.frames.length - 1) { S.f = 0; render(); }
+    S.playing = true;
+    setPlayingUI();
+    tick();
+  }
+  function pause() {
+    S.playing = false;
+    clearTimeout(S.timer);
+    setPlayingUI();
+  }
+  function goTo(f) {
+    pause();
+    S.f = Math.max(0, Math.min(S.frames.length - 1, f));
+    render();
+    setPlayingUI();
+  }
+
+  /* ---------- Load data ---------- */
+  function load(vals, announce) {
+    pause();
+    S.vals = vals;
+    S.frames = buildFrames(vals);
+    S.f = 0;
+    sizeEl.value = vals.length;
+    $("sizeOut").textContent = vals.length;
+    buildBars();
+    render();
+    setPlayingUI();
+    if (announce) setHint(announce, false);
+  }
+
+  function setHint(text, isErr) {
+    hintEl.textContent = text || "";
+    hintEl.classList.toggle("err", !!isErr);
+  }
+
+  function setMode(mode) {
+    S.mode = mode;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-mode") === mode ? "true" : "false");
+    });
+  }
+
+  /* ---------- Events ---------- */
+  btnPlay.addEventListener("click", function () { S.playing ? pause() : play(); });
+  btnNext.addEventListener("click", function () { goTo(S.f + 1); });
+  btnBack.addEventListener("click", function () { goTo(S.f - 1); });
+  btnRestart.addEventListener("click", function () { goTo(0); });
+  scrubber.addEventListener("input", function () { goTo(Number(scrubber.value)); });
+
+  speedEl.addEventListener("input", function () { applySpeed(); });
+
+  sizeEl.addEventListener("input", function () {
+    var mode = S.mode === "custom" ? "random" : S.mode;
+    setMode(mode);
+    setHint("");
+    load(makeData(Number(sizeEl.value), mode));
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-mode]"), function (b) {
+    b.addEventListener("click", function () {
+      var mode = b.getAttribute("data-mode");
+      setMode(mode);
+      setHint("");
+      load(makeData(Number(sizeEl.value), mode));
+    });
+  });
+
+  $("btnShuffle").addEventListener("click", function () {
+    var mode = S.mode === "custom" ? "random" : S.mode;
+    setMode(mode);
+    setHint("");
+    load(makeData(Number(sizeEl.value), mode));
+  });
+
+  function applyCustom() {
+    var raw = $("custom").value.trim();
+    var parts = raw.split(/[\s,;]+/).filter(Boolean);
+    if (parts.length < 2) { setHint("Enter at least two numbers, separated by commas or spaces.", true); return; }
+    if (parts.length > 30) { setHint("That is " + parts.length + " numbers. The limit is 30.", true); return; }
+    var nums = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (!/^\d+$/.test(parts[i])) { setHint("\"" + parts[i] + "\" is not a whole number. Use whole numbers from 1 to 99.", true); return; }
+      var x = Number(parts[i]);
+      if (x < 1 || x > 99) { setHint(x + " is out of range. Use whole numbers from 1 to 99.", true); return; }
+      nums.push(x);
+    }
+    setMode("custom");
+    load(nums, "Using your " + nums.length + " numbers.");
+  }
+  $("btnCustom").addEventListener("click", applyCustom);
+  $("custom").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyCustom(); } });
+
+  document.addEventListener("keydown", function (e) {
+    var t = e.target, tag = t && t.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || tag === "BUTTON") return;
+    if (e.key === " ") { e.preventDefault(); S.playing ? pause() : play(); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); goTo(S.f + 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); goTo(S.f - 1); }
+  });
+
+  window.addEventListener("resize", updateLabels);
+
+  /* ---------- Start ---------- */
+  applySpeed();
+  load(makeData(Number(sizeEl.value), "random"));
+})();
+</script>
+</body>
+</html>
